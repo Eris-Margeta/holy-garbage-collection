@@ -1,0 +1,40 @@
+name: Field report
+description: You ran the tool on real machines and measured the result, in either direction.
+title: "Field report: "
+labels: [field-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Numbers in either direction are the most useful thing you can give this project.
+        Please remove company names, host names and internal paths before pasting anything.
+  - type: textarea
+    id: setting
+    attributes:
+      label: Setting
+      description: Kind of machine (laptop, CI runner, agent host), disk size, what runs on it, how many agents or people. No names needed.
+    validations:
+      required: true
+  - type: textarea
+    id: found
+    attributes:
+      label: What filled the disk
+      description: From `du` and `scan`. The largest items, by kind and size.
+    validations:
+      required: true
+  - type: textarea
+    id: freed
+    attributes:
+      label: What was freed
+      description: The summary line of `clean --apply` (freed=, deleted=, kept=, errors=), free space before and after. "Not applied yet" is a valid answer.
+    validations:
+      required: true
+  - type: textarea
+    id: kept
+    attributes:
+      label: What was kept that you expected to go (or the reverse)
+      description: The KEEP codes that mattered. A rule that keeps too much costs space; a rule that keeps too little is a "Wrong delete" issue.
+  - type: textarea
+    id: notes
+    attributes:
+      label: What went wrong or surprised you

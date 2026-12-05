@@ -1,0 +1,16 @@
+{
+  "roots": ["."],
+  "minAge": "24h",
+  "maxDeletePerRun": "100GB",
+  "pins": [],
+  "alarm": { "minFree": "5%" },
+  "plugins": {
+    "agent-scratch": { "enabled": true, "dirs": [] },
+    "worktrees": { "enabled": true, "minAge": "24h" },
+    "build": { "enabled": true, "idle": "14d" },
+    "caches": { "enabled": true, "cap": "5GB" },
+    "docker": { "enabled": true, "builderUntil": "72h", "images": "dangling" },
+    "logs": { "enabled": true, "dirs": [] },
+    "xcode": { "enabled": true }
+  }
+}

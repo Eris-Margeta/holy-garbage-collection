@@ -1,0 +1,52 @@
+name: Wrong delete
+description: The tool deleted, or planned to delete, something it should have kept. The most important report there is.
+title: "Wrong delete: "
+labels: [wrong-delete]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. A missing keep rule is the worst bug this project can have, and it is fixed before anything else.
+        If the path or its contents are sensitive, describe their kind ("a SQLite file", "a clone with a stash") instead of naming them.
+  - type: dropdown
+    id: happened
+    attributes:
+      label: What happened
+      options:
+        - It was only planned (a WOULD line in a dry run)
+        - It was deleted by clean --apply
+        - It was deleted by a scheduled run
+    validations:
+      required: true
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin
+      description: The third column of the WOULD / DELETED line.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What the path was, and why it should have been kept
+      description: What kind of thing, what made it not garbage (in use by what, what work it held, what data).
+    validations:
+      required: true
+  - type: textarea
+    id: line
+    attributes:
+      label: The WOULD or DELETED line, and the output of `explain <path>` if the path still exists
+      render: shell
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: Your .hgc.json, with paths replaced by made-up ones.
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Output of `npx holy-garbage-collection --version`, `node --version`, your OS and filesystem.
+    validations:
+      required: true

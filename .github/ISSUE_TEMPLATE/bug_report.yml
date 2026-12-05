@@ -1,0 +1,47 @@
+name: Bug report
+description: The CLI does something wrong. If it wanted to delete something it should have kept, use "Wrong delete" instead.
+title: "Bug: "
+labels: [bug]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - scan / clean (engine, report, exit codes)
+        - a keep rule that keeps too much
+        - plugin: agent-scratch
+        - plugin: worktrees
+        - plugin: build
+        - plugin: caches
+        - plugin: docker
+        - plugin: logs
+        - plugin: xcode
+        - du / explain / status
+        - schedule
+        - init / hooks / doctor
+        - examples
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The command, its output (`--keeps` helps), and the smallest tree that shows it. Remove anything private; replace paths with made-up ones.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Output of `npx holy-garbage-collection --version`, `node --version`, and your OS.
+    validations:
+      required: true
