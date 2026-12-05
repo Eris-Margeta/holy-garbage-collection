@@ -1,0 +1,8 @@
+node_modules/
+packages/cli/dist/
+/dist/
+.hgc/
+*.log
+*.tgz
+.DS_Store
+__pycache__/

@@ -1,0 +1,10 @@
+{
+  "name": "holy-garbage-collection-repo",
+  "private": true,
+  "description": "Repository root. The published package is packages/cli; this file only makes `npm test` work from here.",
+  "scripts": {
+    "pretest": "node -e \"require('fs').existsSync('packages/cli/node_modules/typescript') || process.exit(1)\" || npm --prefix packages/cli ci --no-audit --no-fund",
+    "test": "npm --prefix packages/cli test",
+    "examples": "examples/run-all.sh"
+  }
+}
