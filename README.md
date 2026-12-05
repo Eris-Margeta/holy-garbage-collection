@@ -118,7 +118,10 @@ npx holy-garbage-collection explain ~/code/experiment
 ~/code/experiment  2.31 GB, 18420 files
   ok    not a symbolic link
   ok    inside the root ~/code
+  ok    not a protected location
+  ok    not pinned
   ok    no process uses it
+  ok    one filesystem, fully readable
   ok    nothing newer than 24h (newest change 63d ago)
   KEEP  GIT-UNPUSHED: commit 4c1f09ab2 is on no remote-tracking ref (~/code/experiment)
 ```
