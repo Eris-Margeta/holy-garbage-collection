@@ -66,7 +66,9 @@ Entries whose directory is already gone are reported as a note
 | *weak:* `Pods`, `_build`, `zig-out` | `Podfile`, `mix.exs`, `build.zig` |
 
 A directory merely *named* `node_modules`, with no `package.json` next to
-it, is not selected. **Weak** names are common words: they are only taken
+it, is not selected. Outside a git repository, `target` needs a second
+proof inside it (`CACHEDIR.TAG`, `debug/`, `release/`, `classes/`): a folder
+that only shares the name stays. **Weak** names are common words: they are only taken
 inside a git repository, where "git ignores it and tracks nothing in it" is
 the proof. Outside git they are kept as `NOT-PROVEN`.
 
@@ -123,7 +125,9 @@ pip (entries are not independent). Use those tools' own prune commands.
 ```
 
 `granularity: "file"` promises that any single file can be removed without
-breaking the rest. If you are not sure, use `"dir"`.
+breaking the rest. If you are not sure, use `"dir"`. A file-granular "cache"
+that turns out to hold a git repository or a database server's data
+directory is not trimmed at all.
 
 ## docker
 

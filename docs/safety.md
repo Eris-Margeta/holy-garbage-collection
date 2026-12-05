@@ -176,7 +176,9 @@ first, then raises the limit.
    refusal of a dirty worktree is a second lock.
 4. **Verify.** The path must be gone. If it is not, that is an `ERROR` line
    and exit code 1.
-5. **Count.** Bytes freed are allocated blocks, a hard-linked file once.
+5. **Count.** Bytes freed are allocated blocks. A hard-linked file counts
+   once, and only when every one of its links is inside what was removed: a
+   file that also lives elsewhere frees nothing.
 6. **Log.** One line per action in `actions.log`. File-granular cache trims
    log one line per cache with `entries= verified= skipped= failed=`, and one
    `ERROR` line per file that failed.

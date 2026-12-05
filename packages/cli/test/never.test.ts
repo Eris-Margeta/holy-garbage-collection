@@ -551,7 +551,13 @@ test("sizes: allocated blocks, a hard-linked file once, a link loop does not han
   const m = await measure(tree);
   assert.equal(m.files, 3);
   assert.equal(m.symlinks, 1);
-  assert.ok(m.bytes < single + 16 * 1024, `${m.bytes} vs ${single}`);
+  assert.ok(m.bytes >= 64 * 1024 && m.bytes < single + 16 * 1024, `${m.bytes} vs ${single}`);
+  // A file that also lives outside the tree frees nothing when the tree goes.
+  const store = put(b.base, "store/blob", Buffer.alloc(64 * 1024, 7));
+  const linked = dir(b.root, "linked");
+  linkSync(store, join(linked, "blob"));
+  assert.ok((await measure(linked)).bytes < 16 * 1024, "only the directory itself");
+  assert.equal((await measure(join(linked, "blob"))).bytes, 0);
 });
 
 test("the tool bounds its own log: past 5 MB the old part moves aside", () => {

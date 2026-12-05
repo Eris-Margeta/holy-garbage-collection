@@ -8,7 +8,11 @@ import { basename, join, sep } from "node:path";
 import { errText } from "./util.js";
 
 export interface Measure {
-  /** Disk usage in bytes (allocated blocks; a hard-linked file counts once). */
+  /**
+   * Bytes that removing the tree gives back: allocated blocks. A hard-linked
+   * file counts once, and only when every one of its links is inside the tree
+   * (a file that also lives elsewhere frees nothing here).
+   */
   bytes: number;
   files: number;
   dirs: number;
@@ -63,7 +67,7 @@ export async function measure(root: string, opts: MeasureOptions = {}): Promise<
   const maxHits = opts.maxHits ?? 200;
   const st0 = await lstat(root);
   const m: Measure = {
-    bytes: diskBytes(st0),
+    bytes: !st0.isDirectory() && !st0.isSymbolicLink() && st0.nlink > 1 ? 0 : diskBytes(st0),
     files: 0,
     dirs: 0,
     symlinks: 0,
@@ -91,7 +95,7 @@ export async function measure(root: string, opts: MeasureOptions = {}): Promise<
     return m;
   }
   m.dirs = 1;
-  const seenLinks = new Set<string>();
+  const linksSeen = new Map<string, number>();
   let count = 0;
   const queue: string[] = [root];
   let active = 0;
@@ -138,13 +142,14 @@ export async function measure(root: string, opts: MeasureOptions = {}): Promise<
       } else {
         m.files++;
         if (st.atimeMs > m.newestAtimeMs) m.newestAtimeMs = st.atimeMs;
+        opts.onFile?.(full, st);
         if (st.nlink > 1) {
           const key = `${st.dev}:${st.ino}`;
-          if (seenLinks.has(key)) return;
-          seenLinks.add(key);
+          const n = (linksSeen.get(key) ?? 0) + 1;
+          linksSeen.set(key, n);
+          if (n < st.nlink) return; // other links remain: outside the tree, or not seen yet
         }
         m.bytes += diskBytes(st);
-        opts.onFile?.(full, st);
       }
     };
     // The entries of one directory are stat'ed together, a slice at a time.

@@ -5,7 +5,9 @@ import type { Stats } from "node:fs";
 import { lstatSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { PluginSettings } from "../config.js";
-import { neverPath } from "../safety.js";
+import type { KeepCode } from "../safety.js";
+import { neverPath, protectedName } from "../safety.js";
+import type { Measure } from "../walk.js";
 import { absPath, ConfigError, fmtAge, fmtBytes, parseSize } from "../util.js";
 import { diskBytes, measure } from "../walk.js";
 import type { Plan, Plugin, PluginContext } from "./types.js";
@@ -67,6 +69,13 @@ function customCaches(cfg: PluginSettings, baseDir: string, home: string): Cache
   return out;
 }
 
+/** A directory with repositories or a database server's data in it is not a cache of independent files. */
+function holdsMoreThanCache(m: Measure): { code: KeepCode; detail: string } | null {
+  if (m.bareRepos.length > 0 || m.gitEntries.length > 0) return { code: "GIT-BARE", detail: `holds a git repository (${m.bareRepos[0] ?? m.gitEntries[0]})` };
+  if (m.protectedHits.length > 0) return { code: "PROTECTED", detail: `${m.protectedHits[0]!.why}: ${m.protectedHits[0]!.path}` };
+  return null;
+}
+
 function kindOf(name: string): { kind: string; version: number } | null {
   const m = /^(.*?)[-_]?(\d+)$/.exec(name);
   return m ? { kind: m[1]!, version: Number(m[2]) } : null;
@@ -98,8 +107,15 @@ async function planCache(spec: CacheSpec, cap: number, minAgeSec: number, ctx: P
     const files: { path: string; bytes: number; lastUsedMs: number }[] = [];
     const m = await measure(real, {
       maxEntries: 3_000_000,
-      onFile: (p: string, st: Stats) => files.push({ path: p, bytes: diskBytes(st), lastUsedMs: Math.max(st.atimeMs, st.mtimeMs) }),
+      protect: protectedName("recreatable"),
+      // A file with links elsewhere (a store hard-linked into projects) frees nothing when removed here.
+      onFile: (p: string, st: Stats) => files.push({ path: p, bytes: st.nlink > 1 ? 0 : diskBytes(st), lastUsedMs: Math.max(st.atimeMs, st.mtimeMs) }),
     });
+    const notACache = holdsMoreThanCache(m);
+    if (notACache) {
+      plan.keeps.push({ path, code: notACache.code, detail: `${spec.name}: ${notACache.detail}; not trimmed file by file` });
+      return;
+    }
     if (m.crossedMount || m.truncated || m.errors.length > 0) {
       plan.keeps.push({ path, code: m.crossedMount ? "MOUNT" : "UNKNOWN", detail: m.crossedMount ? `another filesystem is mounted at ${m.crossedMount}` : "could not be measured completely" });
       return;

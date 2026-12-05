@@ -16,6 +16,8 @@ interface Artefact {
   markers: string[];
   /** Weak names (dist, build, out) are common words: only taken when git ignores them. */
   weak?: boolean;
+  /** Outside a git repository: one of these must exist inside, as a second proof. */
+  inside?: string[];
 }
 
 const NODE = ["package.json"];
@@ -33,7 +35,7 @@ export const ARTEFACTS: Artefact[] = [
   { name: "out", markers: NODE, weak: true },
   { name: "build", markers: NODE, weak: true },
   { name: "coverage", markers: NODE, weak: true },
-  { name: "target", markers: ["Cargo.toml", "pom.xml"] },
+  { name: "target", markers: ["Cargo.toml", "pom.xml"], inside: ["CACHEDIR.TAG", ".rustc_info.json", "debug", "release", "classes", "maven-status"] },
   { name: ".gradle", markers: GRADLE },
   { name: "build", markers: GRADLE, weak: true },
   { name: ".pytest_cache", markers: [] },
@@ -165,8 +167,13 @@ export const build: Plugin = {
     const activity = new Map<string, number>();
     for (const root of ctx.config.roots) {
       for (const f of findArtefacts(root, ctx.home, num(ctx.cfg, "depth"), exclude)) {
-        if (f.artefact.weak && !repoOf(f.path)) {
+        const inGit = repoOf(f.path) !== null;
+        if (f.artefact.weak && !inGit) {
           plan.keeps.push({ path: f.path, code: "NOT-PROVEN", detail: `"${f.artefact.name}" is a common name and this is not a git repository: cannot prove it is ignored build output` });
+          continue;
+        }
+        if (f.artefact.inside && !inGit && !f.artefact.inside.some((n) => lstatExists(join(f.path, n)))) {
+          plan.keeps.push({ path: f.path, code: "NOT-PROVEN", detail: `not a git repository, and nothing inside says a build tool made it (${f.artefact.inside.slice(0, 3).join(", ")}, ...)` });
           continue;
         }
         let newest = activity.get(f.project);

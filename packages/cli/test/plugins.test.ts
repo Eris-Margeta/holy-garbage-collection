@@ -193,6 +193,10 @@ test("build: output of idle projects goes; active projects, unproven names and t
   put(rust, "Cargo.toml", "[package]");
   put(rust, "target/debug/app", "bin");
   put(rust, "target/CACHEDIR.TAG", "Signature: 8a477f597d28d172789f06886806bc55");
+  // Not in git, a directory named target next to a Cargo.toml, with nothing a build tool writes inside.
+  const odd = dir(b.root, "tools/odd");
+  put(odd, "Cargo.toml", "[package]");
+  put(odd, "target/quarterly-goals.txt", "not build output");
   // Not in git: "dist" and "out" are common words, not proof.
   const plain = dir(b.root, "plain");
   put(plain, "package.json", "{}");
@@ -207,6 +211,8 @@ test("build: output of idle projects goes; active projects, unproven names and t
   assert.deepEqual(acted(r), [join(idle, ".next"), join(idle, "dist"), join(idle, "node_modules"), join(plain, "node_modules"), join(rust, "target")].sort());
   assert.equal(kept(r, join(active, "node_modules")), "ACTIVE-PROJECT");
   assert.equal(kept(r, join(plain, "dist")), "NOT-PROVEN");
+  assert.equal(kept(r, join(odd, "target")), "NOT-PROVEN");
+  assert.ok(exists(join(odd, "target/quarterly-goals.txt")));
   assert.equal(kept(r, join(idle, "build")), "GIT-TRACKED");
   assert.ok(exists(join(idle, "build/site.html")) && exists(join(plain, "dist/report-final.html")) && exists(join(active, "node_modules/dep/index.js")));
   assert.ok(exists(join(b.root, "notes/node_modules/readme.txt")), "a name alone is not proof");
@@ -342,6 +348,18 @@ test("caches: per-cache caps, disabling, a custom cache; a symlinked cache is no
   assert.equal(readdirSync(mine).length, 2, "the custom cache is trimmed to its own cap");
   assert.equal(kept(r, join(b.home, ".cache", "ccache")), "SYMLINK");
   assert.ok(exists(join(elsewhere, "big")));
+  // A "cache" that holds a repository or a database server's data is not trimmed file by file.
+  const wrong = dir(b.base, "not-a-cache");
+  for (let i = 0; i < 4; i++) age(put(wrong, `clone/.git/objects/pack/p${i}.pack`, blob(MB / 2)), 30);
+  const wrong2 = dir(b.base, "not-a-cache-2");
+  for (let i = 0; i < 4; i++) age(put(wrong2, `pg/base/${i}`, blob(MB / 2)), 30);
+  age(put(wrong2, "pg/PG_VERSION", "16"), 30);
+  const asCache = [{ name: "wrong", path: wrong, granularity: "file", cap: "1MB" }, { name: "wrong2", path: wrong2, granularity: "file", cap: "1MB" }];
+  const w = await engine(b, { only: ["caches"], apply: true, raw: { plugins: { caches: { cap: "100MB", custom: asCache } } } });
+  assert.equal(kept(w, wrong), "GIT-BARE");
+  assert.equal(kept(w, wrong2), "PROTECTED");
+  assert.equal(w.deleted, 0);
+  assert.ok(exists(join(wrong, "clone/.git/objects/pack/p0.pack")) && exists(join(wrong2, "pg/base/0")));
   const off = await engine(b, { only: ["caches"], apply: true, raw: { plugins: { caches: { cap: "1MB", disable: ["npm"] } } } });
   assert.equal(off.deleted, 0);
   assert.equal(readdirSync(join(npm, "c")).length, 4);
