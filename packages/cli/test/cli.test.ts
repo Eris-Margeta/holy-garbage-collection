@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { upsertSection } from "../src/init.js";
 import { cronLine, scheduleFiles } from "../src/schedule.js";
 import { fmtAge, fmtBytes, globToRegExp, parseDuration, parseSize, UsageError } from "../src/util.js";
 import type { Box } from "./helpers.js";
-import { age, box, cli, dir, exists, put, repo } from "./helpers.js";
+import { age, box, cli, dir, exists, hermeticPath, put, repo } from "./helpers.js";
 
 const COMMANDS = ["scan", "clean", "du", "explain", "status", "schedule", "doctor", "init", "hooks", "hook"];
 
@@ -39,6 +39,13 @@ test("every command has its own --help", () => {
     assert.equal(r.code, 0, c);
     assert.match(r.stdout, new RegExp(`Usage: holy-garbage-collection ${c}`));
   }
+});
+
+test("fixtures do not see the host's docker: a reachable daemon would add prune candidates to every default run", () => {
+  assert.ok(!readdirSync(hermeticPath()).includes("docker"));
+  const b = box();
+  idleProject(b);
+  assert.match(cli(b, ["scan"]).stdout.trim().split("\n").pop()!, /candidates=1 /);
 });
 
 test("units", () => {

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, lutimesSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, lutimesSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Config } from "../src/config.js";
 import { loadConfig } from "../src/config.js";
@@ -11,6 +11,38 @@ import type { InUse } from "../src/inuse.js";
 import { pluginFields } from "../src/plugins/index.js";
 import type { Candidate, Plugin } from "../src/plugins/types.js";
 import { emptyPlan } from "../src/plugins/types.js";
+
+let cleanPath: string | undefined;
+/**
+ * PATH for fixtures: the host's PATH without the programs that make plugins
+ * act on the host (a docker with a reachable daemon adds build-cache and image
+ * prune candidates to every default run). Built once per process from symlinks.
+ */
+export function hermeticPath(): string {
+  if (cleanPath !== undefined) return cleanPath;
+  const bin = join(realpathSync(mkdtempSync(join(tmpdir(), "hgc-path-"))), "bin");
+  mkdirSync(bin);
+  const hidden = new Set(["docker", "podman"]);
+  for (const d of (process.env["PATH"] ?? "").split(delimiter)) {
+    let names: string[] = [];
+    try {
+      names = readdirSync(d);
+    } catch {
+      continue;
+    }
+    for (const n of names) {
+      if (hidden.has(n)) continue;
+      try {
+        symlinkSync(join(d, n), join(bin, n));
+      } catch {
+        // an earlier PATH entry already provides it
+      }
+    }
+  }
+  cleanPath = bin;
+  process.on("exit", () => rmSync(dirname(bin), { recursive: true, force: true }));
+  return bin;
+}
 
 export const CLI = fileURLToPath(new URL("../src/cli.js", import.meta.url));
 export const DAY = 86400;
@@ -79,7 +111,7 @@ export async function engine(b: Box, opts: Partial<RunOptions> & { raw?: Record<
     config: config(b, raw),
     apply: false,
     home: b.home,
-    env: { PATH: process.env["PATH"] },
+    env: { PATH: hermeticPath() },
     inUse: NOT_IN_USE,
     emit: (l) => lines?.push(l),
     showKeeps: true,
@@ -106,7 +138,7 @@ export function cli(b: Box, args: string[], opts: { cwd?: string; input?: string
     cwd: opts.cwd ?? b.root,
     input: opts.input,
     encoding: "utf8",
-    env: { PATH: process.env["PATH"], HOME: b.home, HGC_STATE_DIR: b.state, TMPDIR: process.env["TMPDIR"], ...opts.env },
+    env: { PATH: hermeticPath(), HOME: b.home, HGC_STATE_DIR: b.state, TMPDIR: process.env["TMPDIR"], ...opts.env },
     timeout: 120000,
   });
   return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr };
