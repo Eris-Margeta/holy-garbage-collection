@@ -12,6 +12,18 @@ First release. Third of the family, after
 [holy-time-is-money](https://github.com/Eris-Margeta/holy-time-is-money)
 (time): this one is about space.
 
+### Fixed
+
+- **Tests no longer depend on the host's docker.** Three CLI tests
+  (`scan never deletes ...`, `--json: the whole report ...`, `status: ...`)
+  expected one candidate but saw three on any machine with a reachable docker
+  daemon (GitHub's ubuntu runners, Docker Desktop on a Mac): the default
+  `docker` plugin correctly proposed `builder prune` and `image prune` next to
+  the fixture's `node_modules`. The engine was right; the fixtures leaked host
+  state. They now run with a PATH that hides `docker` and `podman`
+  (`hermeticPath` in `test/helpers.ts`), with a regression test. No keep rule
+  and no deletion behaviour changed.
+
 ### Added
 
 - **The engine.** Plugins propose candidates; one engine runs every
